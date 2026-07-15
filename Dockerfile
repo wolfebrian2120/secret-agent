@@ -29,6 +29,10 @@ RUN curl -L -o kubebuilder https://go.kubebuilder.io/dl/${KUBEBUILDER_VERSION}/$
         && install kubebuilder /usr/local/bin/kubebuilder \
             && /usr/local/go/bin/go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.20.0
 
+# Add Bouncy Castle FIPS provider
+RUN mkdir -p /opt/bc-fips && \
+    wget -q https://repo1.maven.org/maven2/org/bouncycastle/bc-fips/2.1.2/bc-fips-2.1.2.jar -O /opt/bc-fips/bc-fips-2.1.2.jar
+
 ENV PATH="/usr/local/go/bin:${PATH}:/root/go/bin" GOPATH="/root/go"
 WORKDIR /root/go/src/github.com/ForgeRock/secret-agent
 
