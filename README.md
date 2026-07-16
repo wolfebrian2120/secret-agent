@@ -379,3 +379,48 @@ Tests can be run using `make tests`. Some of the tests exercise parts of the cod
   * `docker build -t gcr.io/forgerock-io/secret-agent-testing:latest -f --target=tester .`
   * `docker run -it --rm -v ${PWD}:/root/go/src/github.com/ForgeRock/secret-agent gcr.io/forgerock-io/secret-agent-testing:latest`
   * `go test ./...`
+
+# fips compliant bcfks keystore generation
+
+Secret-agent is now capable of generating fips compliant bcfks keystores, simply set the storetype to bcfks.
+
+For example
+```
+  # am-keystore secret
+  - name: am-keystore-bcfks
+    keys:
+    - name: keystore.bcfks
+      type: keytool
+      spec:
+        storeType: bcfks
+        storePassPath: am-passwords/.storepass
+        keyPassPath: am-passwords/.keypass
+        keytoolAliases:
+        - name: rsajwtsigningkey
+          cmd: genkeypair
+          # cmd type of genkeypair takes arbritrary args to the keytool command `genkeypair`
+          args: ["-keyalg", "RSA", "-keysize", "2048", "-sigalg", "SHA256WITHRSA", "-validity", "3650", "-dname", "CN=rsajwtsigningkey,O=ForgeRock,L=Bristol,ST=Bristol,C=UK"]
+        - name: es256test
+          cmd: genkeypair
+          args: ["-keyalg", "EC", "-keysize", "256", "-sigalg", "SHA256withECDSA", "-validity", "3650", "-dname", "CN=es256test,O=ForgeRock,L=Bristol,ST=Bristol,C=UK"]
+        - name: es384test
+          cmd: genkeypair
+          args: ["-keyalg", "EC", "-keysize", "384", "-sigalg", "SHA256withECDSA", "-validity", "3650", "-dname", "CN=es384test,O=ForgeRock,L=Bristol,ST=Bristol,C=UK"]
+```
+NOTE that importpassword command does not work for bcfks storetypes. to be fips compliant they cannot store a preexisting secret. You can generate an AES key as an alternative.
+```
+ - name: configstorepwd
+          cmd: genseckey
+          args:
+            - "-keyalg"
+            - "AES"
+            - "-keysize"
+            - "256"
+        - name: dsameuserpwd
+          cmd: genseckey
+          args:
+            - "-keyalg"
+            - "AES"
+            - "-keysize"
+            - "256"
+```
