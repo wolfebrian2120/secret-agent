@@ -10,7 +10,7 @@ FROM amazoncorretto:26-alpine3.23-jdk AS tester
 ARG GO_VERSION
 ARG GO_PACKAGE_SHA256
 ARG KUBEBUILDER_VERSION
-ARG TARGETARCH
+ARG TARGETARCH="amd64"
 
 ENV CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH
 
@@ -28,10 +28,6 @@ RUN curl -LO https://dl.google.com/go/go${GO_VERSION}.linux-$TARGETARCH.tar.gz &
 RUN curl -L -o kubebuilder https://go.kubebuilder.io/dl/${KUBEBUILDER_VERSION}/$(go env GOOS)/$(go env GOARCH) \
         && install kubebuilder /usr/local/bin/kubebuilder \
             && /usr/local/go/bin/go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.20.0
-
-# Add Bouncy Castle FIPS provider
-RUN mkdir -p /opt/bc-fips && \
-    wget -q https://repo1.maven.org/maven2/org/bouncycastle/bc-fips/2.1.2/bc-fips-2.1.2.jar -O /opt/bc-fips/bc-fips-2.1.2.jar
 
 ENV PATH="/usr/local/go/bin:${PATH}:/root/go/bin" GOPATH="/root/go"
 WORKDIR /root/go/src/github.com/ForgeRock/secret-agent
@@ -75,6 +71,15 @@ COPY --from=builder --chown=secret-agent:root /workspace/manager /
 
 RUN apk -U upgrade && \
     apk add openssl
+
+# Add Bouncy Castle FIPS provider
+ARG BC_FIPS_VERSION="2.1.2"
+RUN mkdir -p /opt/bc-fips && \
+    wget -q -O /opt/bc-fips/bc-fips.jar \
+      https://repo1.maven.org/maven2/org/bouncycastle/bc-fips/${BC_FIPS_VERSION}/bc-fips-${BC_FIPS_VERSION}.jar && \
+    chown -R secret-agent:root /opt/bc-fips
+RUN ls -lah /opt && ls -lah /opt/gen/ && ls -lah /opt/bc-fips/
+# https://repo1.maven.org/maven2/org/bouncycastle/bc-fips/2.1.2/bc-fips-2.1.2.jar
 
 USER 11111
 

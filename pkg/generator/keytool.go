@@ -85,7 +85,7 @@ func (kt *KeyTool) addBcfipsProviderFlags(args []string) []string {
         args = append(args,
             "-providername", "BCFIPS",
             "-providerclass", "org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
-            "-providerpath", "/opt/bc-fips/bc-fips-2.1.2.jar", // or make configurable
+            "-providerpath", "/opt/bc-fips/bc-fips.jar", // or make configurable
         )
     }
     return args
@@ -98,7 +98,7 @@ func (kt *KeyTool) baseCommand(execCmd string) func(cmdName string, args []strin
 		"-keypass", kt.keyPassValue,
 		"-keystore", kt.storePath,
 	}
-	baseArgs := kt.addBcfipsProviderFlags(baseArgs)
+	baseArgs = kt.addBcfipsProviderFlags(baseArgs)
 	return func(cmdName string, args []string) *exec.Cmd {
 		// for special cmds
 		switch cmdName {
@@ -109,7 +109,7 @@ func (kt *KeyTool) baseCommand(execCmd string) func(cmdName string, args []strin
 				"-destkeypass", kt.keyPassValue,
 				"-destkeystore", kt.storePath,
 			}
-			baseArgs := kt.addBcfipsProviderFlags(baseArgs)
+			baseArgs = kt.addBcfipsProviderFlags(baseArgs)
 		}
 		cmdArgs := []string{}
 		cmdArgs = append(cmdArgs, cmdName)

@@ -28,7 +28,16 @@ GO=$(shell go env GOROOT)/bin/go
 # Setting SHELL to bash allows bash commands to be executed by recipes.
 # This is a requirement for 'setup-envtest.sh' in the test target.
 # Options are set to exit when a recipe line exits non-zero or a piped command fails.
-SHELL = /usr/bin/env sh -o pipefail
+# Choose bash if available, otherwise fall back to sh.
+HAVE_BASH := $(shell command -v bash >/dev/null 2>&1 && echo yes)
+
+ifeq ($(HAVE_BASH),yes)
+SHELL := /usr/bin/env bash -o pipefail
+else
+SHELL := /usr/bin/env sh -o pipefail
+endif
+
+#SHELL = /usr/bin/env bash -o pipefail
 .SHELLFLAGS = -ec
 
 
