@@ -34,6 +34,9 @@ java -cp ".:bc-fips-2.1.2.jar" AESKeystoreTool export mykeystore.p12 changeit ch
 ## Example Output
 ```
 BCFKS
+vagrant@jumpbox:~/identity-platform/secret-agent/AESKeystoreTool$ keytool -genseckey -alias myaeskey -keyalg AES -keysize 256 -keystore mykeystore.bcfks -storetype BCFKS -providerclass org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider -providerpath bc-fips-2.1.2.jar -storepass changeit
+Enter key password for <myaeskey>
+        (RETURN if same as keystore password):
 vagrant@jumpbox:~/identity-platform/secret-agent/AESKeystoreTool$ java -cp ".:bc-fips-2.1.2.jar" AESKeystoreTool export mykeystore.bcfks changeit changeit myaeskey BCFKS
 {"status":"✅ Key exported successfully","alias":"myaeskey","algorithm":"AES","length":"256 bits","hex":"22D8309150CEA8E6E26E07C59D4763BE75070C6D1990B21958267A5959D3A633","base64":"ItgwkVDOqObibgfFnUdjvnUHDG0ZkLIZWCZ6WVnTpjM="}
 vagrant@jumpbox:~/identity-platform/secret-agent/AESKeystoreTool$ java -cp ".:bc-fips-2.1.2.jar" AESKeystoreTool import mykeystore.bcfks changeit changeit testimportkey 7a5e4645e7d86f399b5ba230f0e22fe72ace233c30ee2d3c418358b3cf1e9f23 BCFKS
