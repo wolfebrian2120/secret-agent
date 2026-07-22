@@ -141,7 +141,7 @@ const (
 )
 
 // KeyConfigType Specifies which key type to use
-// +kubebuilder:validation:Enum=ca;literal;password;ssh;keyPair;truststore;keytool;
+// +kubebuilder:validation:Enum=ca;literal;password;ssh;keyPair;truststore;keytool;exportaeskey;importaeskey
 type KeyConfigType string
 
 // Key Config Type Strings
@@ -153,6 +153,8 @@ const (
 	KeyConfigTypeKeyPair    KeyConfigType = "keyPair"
 	KeyConfigTypeTrustStore KeyConfigType = "truststore"
 	KeyConfigTypeKeytool    KeyConfigType = "keytool"
+        KeyConfigTypeExportAesKey KeyConfigType = "exportaeskey"
+        KeyConfigTypeImportAesKey KeyConfigType = "importaeskey"
 )
 
 // KeytoolCmd Specifies the keytool command to use.
@@ -216,6 +218,24 @@ type SecretConfig struct {
 	Keys []*KeyConfig `json:"keys" validate:"dive,unique=Name"`
 }
 
+// AesKeySpec is used for exportaeskey and importaeskey
+type AesKeySpec struct {
+	// SourceKeystore is a reference in format "secret-name/key-name"
+	SourceKeystore string `json:"sourceKeystore"`
+
+	// StorePass reference for the keystore password
+	StorePass string `json:"storePass,omitempty"`
+
+	// KeyPass reference for the key password
+	KeyPass string `json:"keyPass,omitempty"`
+
+	// Alias is the name of the key inside the keystore
+	Alias string `json:"alias"`
+
+	// For import: the hex-encoded AES key
+	KeyHex string `json:"keyHex,omitempty"`
+}
+
 // KeyConfig is the configuration for a specific data key
 type KeyConfig struct {
 	// +kubebuilder:validation:Required
@@ -247,6 +267,7 @@ type KeySpec struct {
 
 	// +kubebuilder:validation:MinItems=1
 	KeytoolAliases []*KeytoolAliasConfig `json:"keytoolAliases,omitempty" validate:"dive,unique=Name"`
+        AesKeySpec *AesKeySpec `json:"aesKeySpec,omitempty"`
 }
 
 // KeytoolAliasConfig is the configuration for a keystore alias

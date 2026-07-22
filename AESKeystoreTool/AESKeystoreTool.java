@@ -13,14 +13,11 @@ public class AESKeystoreTool {
 
         String command = args[0].toLowerCase();
 
-        // Auto-register BCFIPS provider when using BCFKS
-        if (args.length > 4 && "BCFKS".equalsIgnoreCase(args[args.length-1])) {
+        // Register BCFIPS provider automatically when using BCFKS
+        if (args.length > 1 && "BCFKS".equalsIgnoreCase(args[args.length - 1])) {
             try {
                 Security.addProvider(new org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider());
-                System.out.println("[+] BCFIPS provider registered successfully.");
-            } catch (Exception e) {
-                System.out.println("[!] Warning: Could not register BCFIPS provider: " + e.getMessage());
-            }
+            } catch (Exception ignored) {}
         }
 
         try {
@@ -29,33 +26,33 @@ public class AESKeystoreTool {
                     importKey(args);
                     break;
                 case "export":
-                    exportKey(args);
+                    exportKeyJson(args);
                     break;
                 default:
                     printUsage();
             }
         } catch (Exception e) {
-            System.err.println("Error: " + e.getMessage());
-            e.printStackTrace();
+            System.out.printf("{\"status\":\"ERROR\",\"message\":\"%s\"}%n", e.getMessage().replace("\"", "\\\""));
         }
     }
 
     private static void importKey(String[] args) throws Exception {
-        if (args.length < 6) {
-            System.out.println("Usage: java AESKeystoreTool import <keystore> <storepass> <alias> <keyhex> <storetype>");
+        if (args.length < 7) {
+            System.out.println("{\"status\":\"ERROR\",\"message\":\"Usage: import <keystore> <storepass> <keypass> <alias> <keyhex> <storetype>\"}");
             return;
         }
 
         String keystoreFile = args[1];
         char[] storePass = args[2].toCharArray();
-        String alias = args[3];
-        String keyHex = args[4];
-        String storeType = args[5];
+        char[] keyPass   = args[3].toCharArray();
+        String alias     = args[4];
+        String keyHex    = args[5];
+        String storeType = args[6];
 
         byte[] keyBytes = hexToBytes(keyHex);
 
         if (keyBytes.length != 16 && keyBytes.length != 24 && keyBytes.length != 32) {
-            System.err.println("Error: AES key must be 16, 24, or 32 bytes long. Got: " + keyBytes.length);
+            System.out.println("{\"status\":\"ERROR\",\"message\":\"AES key must be 16, 24, or 32 bytes\"}");
             return;
         }
 
@@ -69,56 +66,49 @@ public class AESKeystoreTool {
         }
 
         SecretKeySpec secretKey = new SecretKeySpec(keyBytes, "AES");
-        ks.setKeyEntry(alias, secretKey, storePass, null);
+        ks.setKeyEntry(alias, secretKey, keyPass, null);
 
         try (FileOutputStream fos = new FileOutputStream(file)) {
             ks.store(fos, storePass);
         }
 
-        System.out.println("✅ Successfully imported AES-" + (keyBytes.length * 8) + " key");
-        System.out.println("   Alias : " + alias);
-        System.out.println("   Type  : " + storeType);
-        System.out.println("   File  : " + keystoreFile);
+        System.out.printf("{\"status\":\"✅ Key imported successfully\",\"alias\":\"%s\",\"length\":\"%d bits\",\"storetype\":\"%s\"}%n",
+                alias, keyBytes.length * 8, storeType);
     }
 
-    private static void exportKey(String[] args) throws Exception {
-        if (args.length < 5) {
-            System.out.println("Usage: java AESKeystoreTool export <keystore> <storepass> <alias> <storetype>");
+    private static void exportKeyJson(String[] args) throws Exception {
+        if (args.length < 6) {
+            System.out.println("{\"status\":\"ERROR\",\"message\":\"Usage: export <keystore> <storepass> <keypass> <alias> <storetype>\"}");
             return;
         }
 
         String keystoreFile = args[1];
         char[] storePass = args[2].toCharArray();
-        String alias = args[3];
-        String storeType = args[4];
+        char[] keyPass   = args[3].toCharArray();
+        String alias     = args[4];
+        String storeType = args[5];
 
         KeyStore ks = KeyStore.getInstance(storeType);
         ks.load(new FileInputStream(keystoreFile), storePass);
 
-        Key key = ks.getKey(alias, storePass);
-
+        Key key = ks.getKey(alias, keyPass);
         if (key == null) {
-            System.err.println("Error: Key with alias '" + alias + "' not found.");
+            System.out.println("{\"status\":\"ERROR\",\"message\":\"Key not found or incorrect password\"}");
             return;
         }
 
         byte[] raw = key.getEncoded();
+        String hex = bytesToHex(raw);
+        String base64 = Base64.getEncoder().encodeToString(raw);
 
-        System.out.println("✅ AES Key exported successfully");
-        System.out.println("   Alias     : " + alias);
-        System.out.println("   Algorithm : " + key.getAlgorithm());
-        System.out.println("   Length    : " + raw.length * 8 + " bits");
-        System.out.println("   Hex       : " + bytesToHex(raw));
-        System.out.println("   Base64    : " + Base64.getEncoder().encodeToString(raw));
+        System.out.printf("{\"status\":\"✅ Key exported successfully\",\"alias\":\"%s\",\"algorithm\":\"%s\",\"length\":\"%d bits\",\"hex\":\"%s\",\"base64\":\"%s\"}%n",
+                alias, key.getAlgorithm(), raw.length * 8, hex, base64);
     }
 
     private static void printUsage() {
-        System.out.println("AES Keystore Tool");
-        System.out.println("Commands:");
-        System.out.println("  import <keystore> <storepass> <alias> <keyhex> <storetype>");
-        System.out.println("  export <keystore> <storepass> <alias> <storetype>");
-        System.out.println("\nExample:");
-        System.out.println("  java AESKeystoreTool export mykeystore.bcfks changeit myaeskey BCFKS");
+        System.out.println("{\"status\":\"INFO\",\"message\":\"Usage: AESKeystoreTool <import|export> ...\"}");
+        System.out.println("{\"status\":\"INFO\",\"message\":\"import <keystore> <storepass> <keypass> <alias> <keyhex> <storetype>\"}");
+        System.out.println("{\"status\":\"INFO\",\"message\":\"export <keystore> <storepass> <keypass> <alias> <storetype>\"}");
     }
 
     private static byte[] hexToBytes(String hex) {

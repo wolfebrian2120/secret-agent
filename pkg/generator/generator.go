@@ -168,9 +168,11 @@ func newKeyGenerator(
 		if err != nil {
 			return &keyGenConfig{}, err
 		}
-	case v1alpha1.KeyConfigTypeTrustStore:
-		keyInterface = NewTrustStore(key)
-	default:
+        case v1alpha1.KeyConfigTypeExportAesKey:
+                keyInterface, err = NewExportAesKey(key, genConfig.Client, genConfig.Namespace)
+        case v1alpha1.KeyConfigTypeImportAesKey:
+                keyInterface, err = NewImportAesKey(key)
+        default:
 		return &keyGenConfig{}, errors.New("couldn't find key generator type")
 	}
 	return &keyGenConfig{
