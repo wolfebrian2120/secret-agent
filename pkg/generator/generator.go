@@ -171,7 +171,7 @@ func newKeyGenerator(
         case v1alpha1.KeyConfigTypeExportAesKey:
                 keyInterface, err = NewExportAesKey(key, genConfig.Client, genConfig.Namespace)
         case v1alpha1.KeyConfigTypeImportAesKey:
-                keyInterface, err = NewImportAesKey(key)
+                keyInterface, err = NewImportAesKey(key, genConfig.Client, genConfig.Namespace)
         default:
 		return &keyGenConfig{}, errors.New("couldn't find key generator type")
 	}

@@ -234,6 +234,9 @@ type AesKeySpec struct {
 
 	// For import: the hex-encoded AES key
 	KeyHex string `json:"keyHex,omitempty"`
+
+        // reference to another secret key (e.g. "am-passwords/.storepass")
+        SecretRef      string `json:"secretRef,omitempty"`
 }
 
 // KeyConfig is the configuration for a specific data key
