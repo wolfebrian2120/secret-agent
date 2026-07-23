@@ -379,3 +379,124 @@ Tests can be run using `make tests`. Some of the tests exercise parts of the cod
   * `docker build -t gcr.io/forgerock-io/secret-agent-testing:latest -f --target=tester .`
   * `docker run -it --rm -v ${PWD}:/root/go/src/github.com/ForgeRock/secret-agent gcr.io/forgerock-io/secret-agent-testing:latest`
   * `go test ./...`
+
+# fips compliant bcfks keystore generation
+
+Secret-agent is now capable of generating fips compliant bcfks keystores, simply set the storetype to bcfks.
+
+For example
+```
+  # am-keystore secret
+  - name: am-keystore-bcfks
+    keys:
+    - name: keystore.bcfks
+      type: keytool
+      spec:
+        storeType: bcfks
+        storePassPath: am-passwords/.storepass
+        keyPassPath: am-passwords/.keypass
+        keytoolAliases:
+        - name: rsajwtsigningkey
+          cmd: genkeypair
+          # cmd type of genkeypair takes arbritrary args to the keytool command `genkeypair`
+          args: ["-keyalg", "RSA", "-keysize", "2048", "-sigalg", "SHA256WITHRSA", "-validity", "3650", "-dname", "CN=rsajwtsigningkey,O=ForgeRock,L=Bristol,ST=Bristol,C=UK"]
+        - name: es256test
+          cmd: genkeypair
+          args: ["-keyalg", "EC", "-keysize", "256", "-sigalg", "SHA256withECDSA", "-validity", "3650", "-dname", "CN=es256test,O=ForgeRock,L=Bristol,ST=Bristol,C=UK"]
+        - name: es384test
+          cmd: genkeypair
+          args: ["-keyalg", "EC", "-keysize", "384", "-sigalg", "SHA256withECDSA", "-validity", "3650", "-dname", "CN=es384test,O=ForgeRock,L=Bristol,ST=Bristol,C=UK"]
+```
+NOTE that importpassword command does not work for bcfks storetypes. to be fips compliant they cannot store a preexisting secret. You can generate an AES key as an alternative.
+```
+ - name: configstorepwd
+          cmd: genseckey
+          args:
+            - "-keyalg"
+            - "AES"
+            - "-keysize"
+            - "256"
+        - name: dsameuserpwd
+          cmd: genseckey
+          args:
+            - "-keyalg"
+            - "AES"
+            - "-keysize"
+            - "256"
+```
+
+## Import/Export AES Key examples
+
+### The AesKeySpec
+type AesKeySpec struct {
+        // SourceKeystore is a reference in format "secret-name/key-name"
+        SourceKeystore string `json:"sourceKeystore"`
+
+        // StorePass reference for the keystore password
+        StorePass string `json:"storePass,omitempty"`
+
+        // KeyPass reference for the key password
+        KeyPass string `json:"keyPass,omitempty"`
+
+        // Alias is the name of the key inside the keystore
+        Alias string `json:"alias"`
+
+        // For import: the hex-encoded AES key
+        KeyHex string `json:"keyHex,omitempty"`
+
+        // reference to another secret key (e.g. "am-passwords/.storepass")
+        SecretRef      string `json:"secretRef,omitempty"`
+
+        // StoreType is the keystore type (bcfks, pkcs12, jceks, jks, etc.)
+        // Defaults to "pkcs12" if empty
+        StoreType string `json:"storeType,omitempty"`
+}
+
+
+### Import
+This secret contains a placeholder so the secret gets created. it doesn't get used for anything at the moment. The 2nd part takes a secret reference and reads the value and imports that into the referenced keystore with the configured alias 
+```
+  - name: import-keystore-bcfks
+    keys:
+    - name: placeholder
+      type: password
+      spec:
+        length: 64
+    - name: configstorepwd
+      type: importaeskey
+      spec:
+        aesKeySpec:
+          sourceKeystore: am-keystore-bcfks/keystore.bcfks
+          storePass: am-passwords/.storepass
+          keyPass: am-passwords/.keypass
+          alias: configstorepwd
+          secretRef: am-passwords/.storepass
+          storeType: BCFKS
+```
+
+### Export
+This secret pulls its value from a referenced keystore that contains an AES key. It then stores it in this secret under the configured name.
+```
+  # ds-passwords secret
+  - name: ds-passwords
+    keys:
+
+      - name: dirmanager.pw
+        # A password type is a random human readable string.
+        type: exportaeskey
+        spec:
+          aesKeySpec:
+            sourceKeystore: am-keystore-bcfks/keystore.bcfks
+            storePass: am-passwords/.storepass
+            keyPass: am-passwords/.keypass
+            alias: dsameuserpwd
+            storeType: BCFKS
+
+      - name: monitor.pw
+        type: password
+        spec:
+          length: 64
+
+```
+
+
