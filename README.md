@@ -424,3 +424,51 @@ NOTE that importpassword command does not work for bcfks storetypes. to be fips 
             - "-keysize"
             - "256"
 ```
+
+## Import/Export AES Key examples
+
+### Import
+This secret contains a placeholder so the secret gets created. it doesn't get used for anything at the moment. The 2nd part takes a secret reference and reads the value and imports that into the referenced keystore with the configured alias 
+```
+  - name: import-keystore-bcfks
+    keys:
+    - name: placeholder
+      type: password
+      spec:
+        length: 64
+    - name: configstorepwd
+      type: importaeskey
+      spec:
+        aesKeySpec:
+          sourceKeystore: am-keystore-bcfks/keystore.bcfks
+          storePass: am-passwords/.storepass
+          keyPass: am-passwords/.keypass
+          alias: configstorepwd
+          secretRef: am-passwords/.storepass
+```
+
+### Export
+This secret pulls its value from a referenced keystore that contains an AES key. It then stores it in this secret under the configured name.
+```
+  # ds-passwords secret
+  - name: ds-passwords
+    keys:
+
+      - name: dirmanager.pw
+        # A password type is a random human readable string.
+        type: exportaeskey
+        spec:
+          aesKeySpec:
+            sourceKeystore: am-keystore-bcfks/keystore.bcfks
+            storePass: am-passwords/.storepass
+            keyPass: am-passwords/.keypass
+            alias: dsameuserpwd
+
+      - name: monitor.pw
+        type: password
+        spec:
+          length: 64
+
+```
+
+
