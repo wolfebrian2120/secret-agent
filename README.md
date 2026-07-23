@@ -427,6 +427,32 @@ NOTE that importpassword command does not work for bcfks storetypes. to be fips 
 
 ## Import/Export AES Key examples
 
+### The AesKeySpec
+type AesKeySpec struct {
+        // SourceKeystore is a reference in format "secret-name/key-name"
+        SourceKeystore string `json:"sourceKeystore"`
+
+        // StorePass reference for the keystore password
+        StorePass string `json:"storePass,omitempty"`
+
+        // KeyPass reference for the key password
+        KeyPass string `json:"keyPass,omitempty"`
+
+        // Alias is the name of the key inside the keystore
+        Alias string `json:"alias"`
+
+        // For import: the hex-encoded AES key
+        KeyHex string `json:"keyHex,omitempty"`
+
+        // reference to another secret key (e.g. "am-passwords/.storepass")
+        SecretRef      string `json:"secretRef,omitempty"`
+
+        // StoreType is the keystore type (bcfks, pkcs12, jceks, jks, etc.)
+        // Defaults to "pkcs12" if empty
+        StoreType string `json:"storeType,omitempty"`
+}
+
+
 ### Import
 This secret contains a placeholder so the secret gets created. it doesn't get used for anything at the moment. The 2nd part takes a secret reference and reads the value and imports that into the referenced keystore with the configured alias 
 ```
@@ -445,6 +471,7 @@ This secret contains a placeholder so the secret gets created. it doesn't get us
           keyPass: am-passwords/.keypass
           alias: configstorepwd
           secretRef: am-passwords/.storepass
+          storeType: BCFKS
 ```
 
 ### Export
@@ -463,6 +490,7 @@ This secret pulls its value from a referenced keystore that contains an AES key.
             storePass: am-passwords/.storepass
             keyPass: am-passwords/.keypass
             alias: dsameuserpwd
+            storeType: BCFKS
 
       - name: monitor.pw
         type: password

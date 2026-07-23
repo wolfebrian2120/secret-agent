@@ -55,6 +55,12 @@ func (i *ImportAesKey) Generate() error {
 		return errors.New("aesKeySpec is required for importaeskey")
 	}
 
+	// Resolve storeType (default to BCFKS)
+	storeType := "PKCS12"
+	if spec.StoreType != "" {
+		storeType = strings.ToUpper(spec.StoreType)
+	}
+
 	// ---------- Resolve key value ----------
 	keyHex := spec.KeyHex
 	if spec.SecretRef != "" {
@@ -92,7 +98,7 @@ func (i *ImportAesKey) Generate() error {
 		return errors.New("storePass is required")
 	}
 
-	// ---------- Resolve keyPass (optional, fall back to storePass) ----------
+	// ---------- Resolve keyPass (optional) ----------
 	keyPassStr := storePassStr
 	if spec.KeyPass != "" {
 		kName, kKey := handleRefPath(spec.KeyPass)
@@ -121,7 +127,7 @@ func (i *ImportAesKey) Generate() error {
 	}
 
 	// Write to temp file
-	tmpFile, err := os.CreateTemp("", "keystore-*.bcfks")
+	tmpFile, err := os.CreateTemp("", "keystore-*.tmp")
 	if err != nil {
 		return errors.Wrap(err, "create temp file")
 	}
@@ -132,40 +138,38 @@ func (i *ImportAesKey) Generate() error {
 	}
 	tmpFile.Close()
 
-        // Check if the alias already exists using keytool
-        listCmd := exec.Command("keytool",
-	    "-list",
-	    "-keystore", tmpFile.Name(),
-	    "-storetype", "BCFKS",
-	    "-storepass", storePassStr,
-	    "-providerclass", "org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
-	    "-providerpath", "/opt/bc-fips/bc-fips.jar",
-        )
-
-        listOut, err := listCmd.CombinedOutput()
-        if err == nil {
-	    // keytool -list succeeded – check if our alias is present
-	    if strings.Contains(string(listOut), spec.Alias) {
-		fmt.Printf("Alias %s already exists in keystore – skipping import\n", spec.Alias)
+	// Check if alias already exists (using keytool)
+	listArgs := []string{
+		"-list",
+		"-keystore", tmpFile.Name(),
+		"-storetype", storeType,
+		"-storepass", storePassStr,
+	}
+	if storeType == "BCFKS" {
+		listArgs = append(listArgs,
+			"-providerclass", "org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+			"-providerpath", "/opt/bc-fips/bc-fips.jar",
+		)
+	}
+	listCmd := exec.Command("keytool", listArgs...)
+	listOut, err := listCmd.CombinedOutput()
+	if err == nil && strings.Contains(string(listOut), spec.Alias) {
+		fmt.Printf("Alias %s already exists – skipping import\n", spec.Alias)
 		return nil
-	    }
-        } else {
-	    // If list fails we still try the import (safer than skipping)
-	    fmt.Printf("keytool -list failed (will still attempt import): %s\n", string(listOut))
-        }
+	}
 
-	fmt.Printf("Calling AESKeystoreTool import on temp file %s (alias=%s)\n", tmpFile.Name(), spec.Alias)
+	fmt.Printf("Calling AESKeystoreTool import (storeType=%s, alias=%s)\n", storeType, spec.Alias)
 
-	// Run Java tool – pass the *resolved* passwords
+	// Run Java tool
 	cmd := exec.Command("java",
 		"-cp", "/opt/gen:/opt/bc-fips/bc-fips.jar",
 		"AESKeystoreTool", "import",
 		tmpFile.Name(),
 		storePassStr,
-		keyPassStr,          // use resolved keyPass
+		keyPassStr,
 		spec.Alias,
 		keyHex,
-		"BCFKS",
+		storeType,
 	)
 	output, err := cmd.CombinedOutput()
 	fmt.Printf("Java tool output: %s\n", string(output))
@@ -180,7 +184,7 @@ func (i *ImportAesKey) Generate() error {
 	}
 	fmt.Printf("Import successful. New keystore size: %d bytes\n", len(updatedKeystore))
 
-	// Update the *target* keystore secret (keep existing ResourceVersion)
+	// Update the target keystore secret
 	keystoreSecret.Data[ksKeyName] = updatedKeystore
 	if err := i.client.Update(context.Background(), keystoreSecret); err != nil {
 		return errors.Wrap(err, "failed to update keystore secret")

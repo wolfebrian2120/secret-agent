@@ -49,146 +49,89 @@ func (e *ExportAesKey) EnsureSecretManager(ctx context.Context, sm secretsmanage
 	return nil
 }
 
-/*func (e *ExportAesKey) Generate() error {
-	spec := e.keyConfig.Spec.AesKeySpec
-	if spec == nil {
-		return errors.New("aesKeySpec is required for exportaeskey")
-	}
-
-	// Resolve source keystore reference
-	secretName, keyName := handleRefPath(spec.SourceKeystore)
-	if secretName == "" || keyName == "" {
-		return errors.New("invalid sourceKeystore reference. Use secret-name/key-name")
-	}
-
-	// Load the source secret
-	srcSecret := &corev1.Secret{}
-	err := e.client.Get(context.Background(), types.NamespacedName{Name: secretName, Namespace: e.namespace}, srcSecret)
-	if err != nil {
-		return errors.Wrap(err, "failed to load source keystore secret")
-	}
-
-	keystoreData, ok := srcSecret.Data[keyName]
-	if !ok {
-		return errors.Errorf("key %s not found in secret %s", keyName, secretName)
-	}
-
-	// Write to temporary file
-	tmpFile, err := os.CreateTemp("", "keystore-*.bcfks")
-	if err != nil {
-		return errors.Wrap(err, "failed to create temp keystore file")
-	}
-	defer os.Remove(tmpFile.Name())
-
-	if _, err := tmpFile.Write(keystoreData); err != nil {
-		tmpFile.Close()
-		return errors.Wrap(err, "failed to write temp keystore")
-	}
-	tmpFile.Close()
-
-	// Call the Java tool
-	cmd := exec.Command("java",
-		"-cp", "/opt/gen:/opt/bc-fips/bc-fips.jar",
-		"AESKeystoreTool", "export",
-		tmpFile.Name(),
-		spec.StorePass,
-		spec.Alias,
-		"BCFKS",
-	)
-
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return errors.Wrapf(err, "AESKeystoreTool export failed: %s", string(output))
-	}
-
-	e.exportedData = output
-	return nil
-}
-*/
 func (e *ExportAesKey) LoadFromData(secData map[string][]byte) {
 	if data, ok := secData[e.keyConfig.Name]; ok {
 		e.exportedData = data
 	}
 }
+
 func (e *ExportAesKey) Generate() error {
 	spec := e.keyConfig.Spec.AesKeySpec
 	if spec == nil {
 		return errors.New("aesKeySpec is required for exportaeskey")
 	}
 
-	// 1. Resolve and load the source keystore
-	keystoreSecretName, keystoreKeyName := handleRefPath(spec.SourceKeystore)
-	if keystoreSecretName == "" || keystoreKeyName == "" {
+	// Resolve storeType (default to BCFKS)
+	storeType := "PKCS12"
+	if spec.StoreType != "" {
+		storeType = strings.ToUpper(spec.StoreType)
+	}
+
+	// ---------- Resolve keystore ----------
+	ksSecretName, ksKeyName := handleRefPath(spec.SourceKeystore)
+	if ksSecretName == "" || ksKeyName == "" {
 		return errors.New("invalid sourceKeystore reference. Use secret-name/key-name")
 	}
 
 	keystoreSecret := &corev1.Secret{}
-	err := e.client.Get(context.Background(), types.NamespacedName{Name: keystoreSecretName, Namespace: e.namespace}, keystoreSecret)
-	if err != nil {
+	if err := e.client.Get(context.Background(), types.NamespacedName{Name: ksSecretName, Namespace: e.namespace}, keystoreSecret); err != nil {
 		return errors.Wrap(err, "failed to load source keystore secret")
 	}
-
-	keystoreData, ok := keystoreSecret.Data[keystoreKeyName]
+	keystoreData, ok := keystoreSecret.Data[ksKeyName]
 	if !ok {
-		return errors.Errorf("key %s not found in secret %s", keystoreKeyName, keystoreSecretName)
+		return errors.Errorf("key %s not found in secret %s", ksKeyName, ksSecretName)
 	}
 
-	// 2. Load storePass
-	storePassSecretName, storePassKey := handleRefPath(spec.StorePass)
-	if storePassSecretName == "" {
-		return errors.New("invalid storePass reference")
+	// ---------- Resolve storePass ----------
+	storePassStr := ""
+	if spec.StorePass != "" {
+		sName, sKey := handleRefPath(spec.StorePass)
+		sSecret := &corev1.Secret{}
+		if err := e.client.Get(context.Background(), types.NamespacedName{Name: sName, Namespace: e.namespace}, sSecret); err != nil {
+			return errors.Wrap(err, "failed to load storePass")
+		}
+		if data, ok := sSecret.Data[sKey]; ok {
+			storePassStr = string(data)
+		}
+	}
+	if storePassStr == "" {
+		return errors.New("storePass is required")
 	}
 
-	storePassSecret := &corev1.Secret{}
-	err = e.client.Get(context.Background(), types.NamespacedName{Name: storePassSecretName, Namespace: e.namespace}, storePassSecret)
-	if err != nil {
-		return errors.Wrap(err, "failed to load storePass secret")
-	}
-
-	storePassBytes, ok := storePassSecret.Data[storePassKey]
-	if !ok {
-		return errors.Errorf("key %s not found in secret %s", storePassKey, storePassSecretName)
-	}
-	storePassStr := string(storePassBytes)
-
-	// 3. Load keyPass (if provided)
-	keyPassStr := storePassStr // default to storePass
+	// ---------- Resolve keyPass (optional) ----------
+	keyPassStr := storePassStr
 	if spec.KeyPass != "" {
-		keyPassSecretName, keyPassKey := handleRefPath(spec.KeyPass)
-		keyPassSecret := &corev1.Secret{}
-		err = e.client.Get(context.Background(), types.NamespacedName{Name: keyPassSecretName, Namespace: e.namespace}, keyPassSecret)
-		if err != nil {
-			return errors.Wrap(err, "failed to load keyPass secret")
+		kName, kKey := handleRefPath(spec.KeyPass)
+		kSecret := &corev1.Secret{}
+		if err := e.client.Get(context.Background(), types.NamespacedName{Name: kName, Namespace: e.namespace}, kSecret); err != nil {
+			return errors.Wrap(err, "failed to load keyPass")
 		}
-		keyPassBytes, ok := keyPassSecret.Data[keyPassKey]
-		if !ok {
-			return errors.Errorf("key %s not found in secret %s", keyPassKey, keyPassSecretName)
+		if data, ok := kSecret.Data[kKey]; ok {
+			keyPassStr = string(data)
 		}
-		keyPassStr = string(keyPassBytes)
 	}
 
-	// 4. Write keystore to temp file
-	tmpFile, err := os.CreateTemp("", "keystore-*.bcfks")
+	// Write keystore to temp file
+	tmpFile, err := os.CreateTemp("", "keystore-*.tmp")
 	if err != nil {
 		return errors.Wrap(err, "failed to create temp keystore file")
 	}
 	defer os.Remove(tmpFile.Name())
-
 	if _, err := tmpFile.Write(keystoreData); err != nil {
 		tmpFile.Close()
 		return errors.Wrap(err, "failed to write temp keystore")
 	}
 	tmpFile.Close()
 
-	// 5. Call the Java tool
+	// Call Java tool
 	cmd := exec.Command("java",
 		"-cp", "/opt/gen:/opt/bc-fips/bc-fips.jar",
 		"AESKeystoreTool", "export",
 		tmpFile.Name(),
 		storePassStr,
-                keyPassStr,
+		keyPassStr,
 		spec.Alias,
-		"BCFKS",
+		storeType,
 	)
 
 	output, err := cmd.CombinedOutput()
@@ -196,36 +139,33 @@ func (e *ExportAesKey) Generate() error {
 		return errors.Wrapf(err, "AESKeystoreTool export failed: %s", string(output))
 	}
 
-        // Strip JVM warnings and find the JSON line
+	// Parse JSON output (strip any JVM warnings)
 	lines := strings.Split(string(output), "\n")
 	var jsonLine string
 	for _, line := range lines {
-		if strings.Contains(line, "{\"status\"") {
+		if strings.Contains(line, `"status"`) {
 			jsonLine = line
 			break
 		}
 	}
-
 	if jsonLine == "" {
 		return errors.New("no JSON output found from AESKeystoreTool")
 	}
 
-        // Parse JSON
 	var result map[string]interface{}
 	if err := json.Unmarshal([]byte(jsonLine), &result); err != nil {
 		return errors.Wrapf(err, "failed to parse JSON: %s", jsonLine)
 	}
 
 	if status, ok := result["status"].(string); ok && strings.Contains(status, "ERROR") {
-		msg := result["message"]
-		return errors.Errorf("AESKeystoreTool error: %v", msg)
+		return errors.Errorf("AESKeystoreTool error: %v", result["message"])
 	}
 
-	// Store the hex value (or base64 if preferred)
+	// Prefer hex, fall back to base64
 	if hex, ok := result["hex"].(string); ok {
 		e.exportedData = []byte(hex)
-	} else if base64, ok := result["base64"].(string); ok {
-		e.exportedData = []byte(base64)
+	} else if b64, ok := result["base64"].(string); ok {
+		e.exportedData = []byte(b64)
 	} else {
 		return errors.New("no key data found in Java tool output")
 	}

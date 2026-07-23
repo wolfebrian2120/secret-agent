@@ -237,6 +237,10 @@ type AesKeySpec struct {
 
         // reference to another secret key (e.g. "am-passwords/.storepass")
         SecretRef      string `json:"secretRef,omitempty"`
+
+        // StoreType is the keystore type (bcfks, pkcs12, jceks, jks, etc.)
+	// Defaults to "pkcs12" if empty
+	StoreType string `json:"storeType,omitempty"`
 }
 
 // KeyConfig is the configuration for a specific data key
