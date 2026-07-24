@@ -1,5 +1,7 @@
 package generator
 
+// wolfebrian2120 authoried changed to allow use of bcfips compliant BCFKS keystores
+
 import (
 	"bytes"
 	"context"
@@ -80,6 +82,17 @@ type KeyTool struct {
 	keyPassValue   string
 }
 
+func (kt *KeyTool) addBcfipsProviderFlags(args []string) []string {
+    if kt.V1Spec.StoreType == "bcfks" {
+        args = append(args,
+            "-providername", "BCFIPS",
+            "-providerclass", "org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+            "-providerpath", "/opt/bc-fips/bc-fips.jar", // or make configurable
+        )
+    }
+    return args
+}
+
 func (kt *KeyTool) baseCommand(execCmd string) func(cmdName string, args []string) *exec.Cmd {
 	baseArgs := []string{
 		"-storetype", string(kt.V1Spec.StoreType),
@@ -87,6 +100,7 @@ func (kt *KeyTool) baseCommand(execCmd string) func(cmdName string, args []strin
 		"-keypass", kt.keyPassValue,
 		"-keystore", kt.storePath,
 	}
+	baseArgs = kt.addBcfipsProviderFlags(baseArgs)
 	return func(cmdName string, args []string) *exec.Cmd {
 		// for special cmds
 		switch cmdName {
@@ -97,6 +111,7 @@ func (kt *KeyTool) baseCommand(execCmd string) func(cmdName string, args []strin
 				"-destkeypass", kt.keyPassValue,
 				"-destkeystore", kt.storePath,
 			}
+			baseArgs = kt.addBcfipsProviderFlags(baseArgs)
 		}
 		cmdArgs := []string{}
 		cmdArgs = append(cmdArgs, cmdName)

@@ -10,7 +10,7 @@ FROM amazoncorretto:26-alpine3.23-jdk AS tester
 ARG GO_VERSION
 ARG GO_PACKAGE_SHA256
 ARG KUBEBUILDER_VERSION
-ARG TARGETARCH
+ARG TARGETARCH="amd64"
 
 ENV CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH
 
@@ -71,6 +71,21 @@ COPY --from=builder --chown=secret-agent:root /workspace/manager /
 
 RUN apk -U upgrade && \
     apk add openssl
+
+# Add Bouncy Castle FIPS provider
+ARG BC_FIPS_VERSION="2.1.2"
+RUN mkdir -p /opt/bc-fips && \
+    wget -q -O /opt/bc-fips/bc-fips.jar \
+      https://repo1.maven.org/maven2/org/bouncycastle/bc-fips/${BC_FIPS_VERSION}/bc-fips-${BC_FIPS_VERSION}.jar && \
+    chown -R secret-agent:root /opt/bc-fips
+# === NEW: Compile AESKeystoreTool ===
+COPY AESKeystoreTool/AESKeystoreTool.java /tmp/
+RUN javac -cp /opt/bc-fips/bc-fips.jar -d /opt/gen /tmp/AESKeystoreTool.java && \
+    chown -R secret-agent:root /opt/gen/AESKeystoreTool.class && \
+    rm /tmp/AESKeystoreTool.java
+
+RUN ls -lah /opt && ls -lah /opt/gen/ && ls -lah /opt/bc-fips/
+# https://repo1.maven.org/maven2/org/bouncycastle/bc-fips/2.1.2/bc-fips-2.1.2.jar
 
 USER 11111
 

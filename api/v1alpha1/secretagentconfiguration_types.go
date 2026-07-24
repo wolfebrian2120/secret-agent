@@ -12,6 +12,8 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+
+wolfebrian2120 authoried AesKeySpec and added bc-fips compliant keystore functionality
 */
 
 package v1alpha1
@@ -129,7 +131,7 @@ const (
 )
 
 // StoreType Specifies which keystore store type to use
-// +kubebuilder:validation:Enum=pkcs12;jceks;jks
+// +kubebuilder:validation:Enum=pkcs12;jceks;jks;bcfks
 type StoreType string
 
 // StoreType strings
@@ -137,10 +139,11 @@ const (
 	StoreTypePkcs12 StoreType = "pkcs12"
 	StoreTypeJceks  StoreType = "jceks"
 	StoreTypeJks    StoreType = "jks"
+	StoreTypeBcfks  StoreType = "bcfks"
 )
 
 // KeyConfigType Specifies which key type to use
-// +kubebuilder:validation:Enum=ca;literal;password;ssh;keyPair;truststore;keytool;
+// +kubebuilder:validation:Enum=ca;literal;password;ssh;keyPair;truststore;keytool;exportaeskey;importaeskey;exportcert;importtrustedcert
 type KeyConfigType string
 
 // Key Config Type Strings
@@ -152,6 +155,10 @@ const (
 	KeyConfigTypeKeyPair    KeyConfigType = "keyPair"
 	KeyConfigTypeTrustStore KeyConfigType = "truststore"
 	KeyConfigTypeKeytool    KeyConfigType = "keytool"
+        KeyConfigTypeExportAesKey KeyConfigType = "exportaeskey"
+        KeyConfigTypeImportAesKey KeyConfigType = "importaeskey"
+        KeyConfigTypeExportCert KeyConfigType = "exportcert"
+        KeyConfigTypeImportTrustedCert KeyConfigType = "importtrustedcert"
 )
 
 // KeytoolCmd Specifies the keytool command to use.
@@ -215,6 +222,56 @@ type SecretConfig struct {
 	Keys []*KeyConfig `json:"keys" validate:"dive,unique=Name"`
 }
 
+// AesKeySpec is used for exportaeskey and importaeskey
+type AesKeySpec struct {
+	// SourceKeystore is a reference in format "secret-name/key-name"
+	SourceKeystore string `json:"sourceKeystore"`
+
+	// StorePass reference for the keystore password
+	StorePass string `json:"storePass,omitempty"`
+
+	// KeyPass reference for the key password
+	KeyPass string `json:"keyPass,omitempty"`
+
+	// Alias is the name of the key inside the keystore
+	Alias string `json:"alias"`
+
+	// For import: the hex-encoded AES key
+	KeyHex string `json:"keyHex,omitempty"`
+
+        // reference to another secret key (e.g. "am-passwords/.storepass")
+        SecretRef      string `json:"secretRef,omitempty"`
+
+        // StoreType is the keystore type (bcfks, pkcs12, jceks, jks, etc.)
+	// Defaults to "pkcs12" if empty
+	StoreType string `json:"storeType,omitempty"`
+}
+
+// CertSpec is used for exportcert
+type CertSpec struct {
+        // SourceKeystore is a reference in format "secret-name/key-name"
+	// - exportcert: the keystore to read from
+	// - importTrustedCert: the keystore to update
+	SourceKeystore string `json:"sourceKeystore"`
+
+	// StorePass reference for the keystore password
+	StorePass string `json:"storePass,omitempty"`
+
+	// KeyPass reference for the key password (optional for public cert export)
+	KeyPass string `json:"keyPass,omitempty"`
+
+	// Alias is the name of the certificate entry inside the keystore
+	Alias string `json:"alias"`
+
+	// StoreType is the keystore type (bcfks, pkcs12, jceks, jks, etc.)
+	// Defaults to "pkcs12" if empty
+	StoreType string `json:"storeType,omitempty"`
+
+        // CertRef is a reference in format "secret-name/key-name" pointing to a PEM-encoded certificate.
+	// Only used by importTrustedCert.
+	CertRef string `json:"certRef,omitempty"`
+}
+
 // KeyConfig is the configuration for a specific data key
 type KeyConfig struct {
 	// +kubebuilder:validation:Required
@@ -246,6 +303,8 @@ type KeySpec struct {
 
 	// +kubebuilder:validation:MinItems=1
 	KeytoolAliases []*KeytoolAliasConfig `json:"keytoolAliases,omitempty" validate:"dive,unique=Name"`
+        AesKeySpec *AesKeySpec `json:"aesKeySpec,omitempty"`
+        CertSpec *CertSpec `json:"certSpec,omitempty"`
 }
 
 // KeytoolAliasConfig is the configuration for a keystore alias

@@ -1,4 +1,5 @@
 #
+# wolfebrian2120 authored some changes to allow bash to run on ubuntu
 ifndef DEFAULT_BUILDX_BUILDER
 DEFAULT_BUILDX_BUILDER=default
 endif
@@ -28,7 +29,16 @@ GO=$(shell go env GOROOT)/bin/go
 # Setting SHELL to bash allows bash commands to be executed by recipes.
 # This is a requirement for 'setup-envtest.sh' in the test target.
 # Options are set to exit when a recipe line exits non-zero or a piped command fails.
-SHELL = /usr/bin/env sh -o pipefail
+# Choose bash if available, otherwise fall back to sh.
+HAVE_BASH := $(shell command -v bash >/dev/null 2>&1 && echo yes)
+
+ifeq ($(HAVE_BASH),yes)
+SHELL := /usr/bin/env bash -o pipefail
+else
+SHELL := /usr/bin/env sh -o pipefail
+endif
+
+#SHELL = /usr/bin/env bash -o pipefail
 .SHELLFLAGS = -ec
 
 
@@ -128,7 +138,7 @@ controller-gen:
 ifeq (, $(shell which controller-gen))
 	@{ \
 	set -e ;\
-	$(GO) install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.15.0 ;\
+	$(GO) install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.17.0 ;\
 	}
 CONTROLLER_GEN=$(GOBIN)/controller-gen
 else

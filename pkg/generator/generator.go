@@ -1,5 +1,7 @@
 package generator
 
+// wolfebrian2120 added cases for import/export of AES keys
+
 import (
 	"context"
 	"fmt"
@@ -168,9 +170,15 @@ func newKeyGenerator(
 		if err != nil {
 			return &keyGenConfig{}, err
 		}
-	case v1alpha1.KeyConfigTypeTrustStore:
-		keyInterface = NewTrustStore(key)
-	default:
+        case v1alpha1.KeyConfigTypeExportAesKey:
+                keyInterface, err = NewExportAesKey(key, genConfig.Client, genConfig.Namespace)
+        case v1alpha1.KeyConfigTypeImportAesKey:
+                keyInterface, err = NewImportAesKey(key, genConfig.Client, genConfig.Namespace)
+        case v1alpha1.KeyConfigTypeExportCert:
+		keyInterface, err = NewExportCert(key, genConfig.Client, genConfig.Namespace)
+        case v1alpha1.KeyConfigTypeImportTrustedCert:
+		keyInterface, err = NewImportTrustedCert(key, genConfig.Client, genConfig.Namespace)
+        default:
 		return &keyGenConfig{}, errors.New("couldn't find key generator type")
 	}
 	return &keyGenConfig{
