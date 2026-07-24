@@ -500,4 +500,42 @@ This secret pulls its value from a referenced keystore that contains an AES key.
 
 ```
 
+## Certificate Functions
 
+### Export x509 certificate in PEM format
+This will pull the x509 certificate from an alias in a keystore and create a secret with it. It will be in PEM format and only contains the public certificate.
+```
+  - name: ds-ssl-cert
+    keys:
+      - name: ds-ssl-cert.pem
+        type: exportcert
+        spec:
+          certSpec:
+            sourceKeystore: ds-bcfks/keystore.bcfks
+            storePass: ds-bcfks/keystore.pin.bcfks
+            # keyPass is optional for public cert export
+            alias: ssl-key-pair
+            storeType: BCFKS
+
+```
+
+### import x509 PEM format certificate as trusted certificate in a keystore secret
+This will take a public x509 certificate in PEM format and import it into a keystore secret as a trusted certificate. Useful for importing selfsigned or CA certificates into the keystore.
+```
+  - name: import-ds-ssl-into-truststore
+    keys:
+      - name: placeholder          # required by the framework but unused
+        type: password
+        spec:
+          length: 32
+
+      - name: ds-ssl-cert
+        type: importtrustedcert
+        spec:
+          certSpec:
+            sourceKeystore: am-keystore/keystore.jceks   # keystore that will be updated
+            storePass: am-passwords/.storepass
+            alias: ds-ssl
+            storeType: JCEKS
+            certRef: ds-ssl-cert/ds-ssl-cert.pem           # PEM coming from the exportcert we just built
+```
