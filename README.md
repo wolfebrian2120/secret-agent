@@ -380,6 +380,7 @@ Tests can be run using `make tests`. Some of the tests exercise parts of the cod
   * `docker run -it --rm -v ${PWD}:/root/go/src/github.com/ForgeRock/secret-agent gcr.io/forgerock-io/secret-agent-testing:latest`
   * `go test ./...`
 
+Features Authored buy wolfebrian2120
 # fips compliant bcfks keystore generation
 
 Secret-agent is now capable of generating fips compliant bcfks keystores, simply set the storetype to bcfks.

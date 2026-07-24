@@ -1,4 +1,5 @@
 #
+# wolfebrian2120 authored some changes to allow bash to run on ubuntu
 ifndef DEFAULT_BUILDX_BUILDER
 DEFAULT_BUILDX_BUILDER=default
 endif

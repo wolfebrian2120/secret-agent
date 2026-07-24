@@ -1,5 +1,7 @@
 package generator
 
+// wolfebrian2120 added cases for import/export of AES keys
+
 import (
 	"context"
 	"fmt"
